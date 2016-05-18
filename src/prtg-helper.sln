@@ -5,6 +5,8 @@ VisualStudioVersion = 14.0.24720.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "prtg-helper", "prtg-helper\prtg-helper.csproj", "{5A59BDA0-27D0-4981-81C6-85F158DEBF15}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "testapp", "testapp\testapp.csproj", "{D4B00571-21B7-4049-BDC1-D4050E7A6A4A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{5A59BDA0-27D0-4981-81C6-85F158DEBF15}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{5A59BDA0-27D0-4981-81C6-85F158DEBF15}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{5A59BDA0-27D0-4981-81C6-85F158DEBF15}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D4B00571-21B7-4049-BDC1-D4050E7A6A4A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D4B00571-21B7-4049-BDC1-D4050E7A6A4A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D4B00571-21B7-4049-BDC1-D4050E7A6A4A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D4B00571-21B7-4049-BDC1-D4050E7A6A4A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

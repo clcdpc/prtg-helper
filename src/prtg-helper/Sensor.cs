@@ -6,7 +6,8 @@ using System.Threading.Tasks;
 
 namespace prtg_helper
 {
-    class Sensor
+    public class Sensor
     {
+        public List<Result> Results { get; set; }
     }
 }

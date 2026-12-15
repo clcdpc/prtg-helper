@@ -136,4 +136,83 @@ public class SensorResultTests
         Assert.Equal("1", (string)xml.Element("error"));
         Assert.Empty(xml.Elements("result"));
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("n/a")]
+    [InlineData("1,25")]
+    [InlineData("NaN")]
+    [InlineData("-Infinity")]
+    [InlineData("1e999")]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    [InlineData(true)]
+    public void InvalidMeasurementsFailTheScanWithoutPartialOutput(object value)
+    {
+        var invalid = new Channel("Latency", value);
+        var sensor = new SensorResult { Channels = { new Channel("Count", 2), invalid } };
+        var xml = XElement.Parse(sensor.ToString());
+        Assert.Equal("1", (string)xml.Element("error"));
+        Assert.Contains("Latency", xml.Element("text").Value);
+        Assert.Empty(xml.Elements("result"));
+        Assert.Throws<System.InvalidOperationException>(() => invalid.ToXElement());
+    }
+
+    [Theory]
+    [InlineData(0, "Auto")]
+    [InlineData(1, "All")]
+    [InlineData(null, null)]
+    public void DecimalModeUsesPrtgNamesForBothApis(int? mode, string expected)
+    {
+        var channel = new Channel("Time", 2.5, decimalMode: mode);
+        Assert.Equal(expected, (string)channel.ToXElement().Element("decimalMode"));
+        var legacy = new List<Result> { new Result("Time", "2.5", decimalMode: mode) };
+        var xml = XElement.Parse(legacy.ToXml());
+        Assert.Equal(expected, (string)xml.Element("result").Element("decimalMode"));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(2)]
+    public void UnsupportedDecimalModesAreRejected(int mode)
+    {
+        var channel = new Channel("Time", 2.5, decimalMode: mode);
+        var xml = XElement.Parse(new List<Channel> { channel }.ToXml());
+        Assert.Equal("1", (string)xml.Element("error"));
+        Assert.Contains("Time", xml.Element("text").Value);
+        Assert.Empty(xml.Elements("result"));
+        Assert.Throws<System.InvalidOperationException>(() => channel.ToXElement());
+    }
+
+    [Fact]
+    public void FiniteValuesKeepPrecisionAndUseInvariantFormatting()
+    {
+        var original = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("fr-FR");
+            var channels = new List<Channel>
+            {
+                new Channel("Zero", 0),
+                new Channel("Negative", -1.25m),
+                new Channel("Exponent", "1.25e-2"),
+                new Channel("Large", long.MaxValue)
+            };
+            var entries = XElement.Parse(channels.ToXml()).Elements("result").ToList();
+            Assert.Equal(new[] { "0", "-1.25", "1.25e-2", "9223372036854775807" },
+                entries.Select(entry => (string)entry.Element("value")));
+            Assert.Equal(new[] { null, "1", "1", null },
+                entries.Select(entry => (string)entry.Element("float")));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = original;
+        }
+    }
 }

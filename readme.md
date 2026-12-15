@@ -21,6 +21,12 @@ A sensor accepts up to 50 channels with distinct, nonblank names. A duplicate or
 scan returns a sensor error so measurements are never silently dropped. Decimal, float
 and double values automatically enable PRTG floating-point mode. Prefer numeric values
 over strings. Numeric strings use a period as the decimal separator.
+A missing, nonnumeric or non-finite measurement makes the entire scan return a
+sensor error identifying the channel. Serializing that channel on its own with
+`ToXElement()` or `ToString()` throws `InvalidOperationException`.
+
+The optional `decimalMode` argument keeps its integer API. Pass `0` for `Auto` or
+`1` for `All`. Omitting it uses the PRTG default. Other values are rejected.
 
 Set `limitMode` to 1 to enable configured limits when PRTG first creates the channel.
 The original `List<Result>.ToXml()` API still works. See the test app for an example.

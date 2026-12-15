@@ -14,7 +14,7 @@ namespace Clc.Prtg
         public string Text { get; set; }
         public List<Channel> Channels { get; set; } = new List<Channel>();
 
-        private string GetError()
+        private string BuildResults(XElement root)
         {
             if (Error)
                 return string.IsNullOrWhiteSpace(Text) ? "Sensor check failed." : Text;
@@ -30,6 +30,9 @@ namespace Clc.Prtg
                     return "Each PRTG channel needs a name.";
                 if (!names.Add(channel.Name.Trim()))
                     return $"Duplicate PRTG channel name: {channel.Name}";
+                if (!channel.TryToXElement(out var measurement, out var error))
+                    return error;
+                root.Add(measurement);
             }
             return null;
         }
@@ -48,12 +51,9 @@ namespace Clc.Prtg
         {
             var root = new XElement("prtg");
             // PRTG discards all measurements when a sensor reports an error.
-            string error = GetError();
+            string error = BuildResults(root);
             if (error != null)
-                root.AddElement("error", 1);
-            else
-                foreach (var channel in Channels)
-                    root.Add(channel.ToXElement());
+                root = new XElement("prtg", new XElement("error", 1));
 
             root.AddElement("text", SensorText(error ?? Text));
             return root.ToString();
@@ -85,6 +85,7 @@ namespace Clc.Prtg
         public int? LimitMinError { get; set; }
         public int? LimitMaxWarning { get; set; }
         public int? LimitMaxError { get; set; }
+        /// <summary>0 selects Auto, 1 selects All, and null uses the PRTG default.</summary>
         public int? DecimalMode { get; set; }
         public int? LimitMode { get; set; }
 
@@ -107,21 +108,56 @@ namespace Clc.Prtg
             LimitMode = limitMode;
         }
 
-        private bool IsFloatingPoint()
+        private bool TryGetMeasurement(out bool floatingPoint)
         {
-            if (Value is decimal || Value is double || Value is float) return true;
-            // The legacy Result API also accepts numbers as invariant strings.
-            return Value is string text &&
-                !long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out _) &&
-                double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+            floatingPoint = false;
+            if (Value is sbyte || Value is byte || Value is short || Value is ushort ||
+                Value is int || Value is uint || Value is long || Value is ulong)
+                return true;
+
+            floatingPoint = true;
+            if (Value is decimal) return true;
+            if (Value is float single) return !float.IsNaN(single) && !float.IsInfinity(single);
+            if (Value is double number) return !double.IsNaN(number) && !double.IsInfinity(number);
+
+            // Preserve the original numeric text for legacy callers, without rounding it.
+            if (!(Value is string text) || text.IndexOf('\0') >= 0) return false;
+            if (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+            {
+                floatingPoint = false;
+                return true;
+            }
+            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+                && !double.IsNaN(parsed) && !double.IsInfinity(parsed);
         }
 
         public XElement ToXElement()
         {
-            return new XElement("result")
+            if (!TryToXElement(out var result, out var error))
+                throw new InvalidOperationException(error);
+            return result;
+        }
+
+        internal bool TryToXElement(out XElement result, out string error)
+        {
+            result = null;
+            if (!TryGetMeasurement(out bool floatingPoint))
+            {
+                error = $"Channel '{Name}' requires a finite numeric measurement.";
+                return false;
+            }
+            if (DecimalMode.HasValue && DecimalMode != 0 && DecimalMode != 1)
+            {
+                error = $"Channel '{Name}' requires decimal mode 0 (Auto) or 1 (All).";
+                return false;
+            }
+
+            error = null;
+            string decimalMode = DecimalMode == 0 ? "Auto" : DecimalMode == 1 ? "All" : null;
+            result = new XElement("result")
                 .AddElement("channel", Name)
                 .AddElement("value", Value)
-                .AddElement("float", IsFloatingPoint() ? (int?)1 : null)
+                .AddElement("float", floatingPoint ? (int?)1 : null)
                 .AddElement("valueLookup", ValueLookupName)
                 .AddElement("unit", Unit)
                 .AddElement("customUnit", CustomUnit)
@@ -130,7 +166,8 @@ namespace Clc.Prtg
                 .AddElement("limitMaxWarning", LimitMaxWarning)
                 .AddElement("limitMaxError", LimitMaxError)
                 .AddElement("limitMode", LimitMode)
-                .AddElement("decimalMode", DecimalMode);
+                .AddElement("decimalMode", decimalMode);
+            return true;
         }
 
         public override string ToString() => ToXElement().ToString();

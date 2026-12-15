@@ -11,12 +11,15 @@ namespace Clc.Prtg
     {
         public static XElement AddElement(this XElement element, string name, object content)
         {
-            if (content == null) return element;
-            element.Add(new XElement(name, content));
+            if (content != null)
+            {
+                element.Add(new XElement(name, content));
+            }
+
             return element;
         }
 
-        public static string ToXml(this List<Result> results)
+        public static string ToXml(this List<Channel> results)
         {
             var prtgElement = new XElement("prtg");
             results.ForEach(r => prtgElement.Add(r.ToXElement()));

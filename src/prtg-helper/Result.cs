@@ -9,7 +9,23 @@ namespace Clc.Prtg
 {
     public class Result
     {
-        public string Channel { get; set; }
+        public bool Error { get; set; }
+        public string Text { get; set; }
+        public List<Channel> Channels { get; set; }
+
+        public override string ToString()
+        {
+            var prtgElement = new XElement("prtg");
+            prtgElement.AddElement("error", Error ? 1 : 0);
+            prtgElement.AddElement("text", Text);
+            Channels.ForEach(r => prtgElement.Add(r.ToXElement()));
+            return new XDocument(prtgElement).ToString();
+        }
+    }
+
+    public class Channel
+    {
+        public string Name { get; set; }
         public object Value { get; set; }
         public string ValueLookupName { get; set; }
         public string Unit { get; set; }
@@ -20,15 +36,16 @@ namespace Clc.Prtg
         public int? LimitMaxError { get; set; }
         public int? DecimalMode { get; set; }
         public int? LimitMode { get; set; }
+        public int? Error { get; set; }
 
-        public Result()
+        public Channel()
         {
 
         }
 
-        public Result(string channel, object value, string valueLookupName = null, string unit = null, string customUnit = null, int? limitMinWarning = null, int? limitMinError = null, int? limitMaxWarning = null, int? limitMaxError = null, int? decimalMode = null, int? limitMode = null)
+        public Channel(string channel, object value, string customUnit = null, string valueLookupName = null, string unit = null, int? limitMinWarning = null, int? limitMinError = null, int? limitMaxWarning = null, int? limitMaxError = null, int? decimalMode = null, int? limitMode = null)
         {
-            Channel = channel;
+            Name = channel;
             Value = value;
             ValueLookupName = valueLookupName;
             Unit = unit;
@@ -43,7 +60,7 @@ namespace Clc.Prtg
         public XElement ToXElement()
         {
             var resultElement = new XElement("result")
-                .AddElement("channel", Channel)
+                .AddElement("channel", Name)
                 .AddElement("value", Value)
                 .AddElement("valueLookup", ValueLookupName)
                 .AddElement("unit", Unit)
@@ -56,5 +73,7 @@ namespace Clc.Prtg
 
             return resultElement;
         }
+
+        public override string ToString() => ToXElement().ToString();
     }
 }

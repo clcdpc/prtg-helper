@@ -111,6 +111,8 @@ Messages are limited to 2,000 characters. The helper replaces number signs with 
 because PRTG stops displaying text at the first number sign.
 The helper replaces characters that XML cannot represent with spaces in all text
 fields. It checks for blank and duplicate channel names after this replacement.
+Duplicate checks ignore case and surrounding whitespace and treat CR, LF and
+CRLF as the same line break, so names remain distinct when the XML is read.
 
 An error response omits all measurements. An empty scan also produces an error.
 See the [PRTG custom sensor format](https://www.paessler.com/manuals/prtg/custom_sensors).

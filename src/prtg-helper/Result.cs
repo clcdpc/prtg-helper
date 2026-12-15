@@ -50,9 +50,10 @@ namespace Clc.Prtg
                 if (!channel.TryToXElement(out var measurement, out var error))
                     return error;
 
-                // Distinct inputs can become identical after XML cleanup.
+                // Compare the sanitized names as an XML reader sees them, without changing the output.
                 string name = (string)measurement.Element("channel");
-                if (!names.Add(name.Trim()))
+                string key = name.Trim().Replace("\r\n", "\n").Replace('\r', '\n');
+                if (!names.Add(key))
                     return $"Duplicate PRTG channel name: {name}";
                 root.Add(measurement);
             }

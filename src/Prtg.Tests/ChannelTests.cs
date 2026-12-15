@@ -23,6 +23,41 @@ public class ChannelTests
         Assert.Empty(xml.Elements("result"));
     }
 
+    [Theory]
+    [InlineData("Server\r\nLatency", "Server\nLatency")]
+    [InlineData("Server\rLatency", "Server\nLatency")]
+    [InlineData("Server\rLatency", "Server\r\nLatency")]
+    [InlineData(" Server\vA\r\nLatency ", "server a\nlatency")]
+    public void DuplicateNamesAfterXmlLineEndingNormalizationFailTheScan(string first, string second)
+    {
+        var sensor = new SensorResult();
+        sensor.AddChannel(first, 1);
+        sensor.AddChannel(second, 2);
+        var legacy = new List<Result> { new Result(first, 1), new Result(second, 2) };
+
+        foreach (string output in new[] { sensor.ToXml(), legacy.ToXml() })
+        {
+            var xml = XElement.Parse(output);
+            Assert.Equal("1", (string)xml.Element("error"));
+            Assert.Contains("Duplicate PRTG channel name", (string)xml.Element("text"));
+            Assert.Empty(xml.Elements("result"));
+        }
+    }
+
+    [Fact]
+    public void LineEndingComparisonPreservesDistinctNamesAndOriginalInput()
+    {
+        var sensor = new SensorResult();
+        var channel = sensor.AddChannel("Server\r\nLatency", 1);
+        sensor.AddChannel("Server\r\r\nLatency", 2);
+        sensor.AddChannel("Server Latency", 3);
+
+        var xml = XElement.Parse(sensor.ToXml());
+        Assert.Equal(new[] { "Server\nLatency", "Server\n\nLatency", "Server Latency" },
+            xml.Elements("result").Select(result => (string)result.Element("channel")));
+        Assert.Equal("Server\r\nLatency", channel.Name);
+    }
+
     [Fact]
     public void SensorHelpersKeepTheExistingXmlContract()
     {

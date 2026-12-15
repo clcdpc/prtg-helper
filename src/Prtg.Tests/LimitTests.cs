@@ -104,4 +104,78 @@ public class LimitTests
         Assert.Throws<ArgumentException>(() => channel.WithErrorLimit(message: "No bound"));
         Assert.Null(channel.LimitMode);
     }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData("100")]
+    public void FractionalLimitsEnableFloatingPointForAbsoluteReadings(object value)
+    {
+        foreach (var channel in new[]
+        {
+            new Channel("Availability", value).WithWarningLimit(min: 99.9),
+            new Channel("Availability", value).WithWarningLimit(max: 100.5),
+            new Result("Availability", value).WithErrorLimit(min: 98.5),
+            new Result("Availability", value).WithErrorLimit(max: 101.5)
+        })
+        {
+            Assert.Equal("1", (string)channel.ToXElement().Element("float"));
+            channel.Mode = PrtgMode.Absolute;
+            var xml = XElement.Parse(new SensorResult { Channels = { channel } }.ToXml()).Element("result");
+            Assert.Equal("1", (string)xml.Element("float"));
+            Assert.Equal("100", (string)xml.Element("value"));
+            Assert.Same(value, channel.Value);
+        }
+    }
+
+    [Fact]
+    public void CounterRateLimitsPreserveTheRawCounterType()
+    {
+        var counter = new Channel("Requests", long.MaxValue) { Mode = PrtgMode.Difference };
+        counter.WithErrorLimit(max: 0.5);
+        var xml = counter.ToXElement();
+        Assert.Null(xml.Element("float"));
+        Assert.Equal("9223372036854775807", (string)xml.Element("value"));
+        Assert.Equal("0.5", (string)xml.Element("limitMaxError"));
+        counter.Value = 15.5;
+        Assert.Equal("1", (string)counter.ToXElement().Element("float"));
+    }
+
+    [Fact]
+    public void ChangingTheLastFractionalBoundRestoresIntegerMode()
+    {
+        var channel = new Channel("Count", 15, limitMode: 0).WithWarningLimit(max: 18.5);
+        Assert.Equal("1", (string)channel.ToXElement().Element("float"));
+        channel.MaximumWarning = 3000000000d;
+        Assert.Null(channel.ToXElement().Element("float"));
+    }
+
+    [Theory]
+    [InlineData(2, 1, null, null)]
+    [InlineData(2, null, 1, null)]
+    [InlineData(2, null, null, 1)]
+    [InlineData(null, 2, 1, null)]
+    [InlineData(null, 2, null, 1)]
+    [InlineData(null, null, 2, 1)]
+    public void ContradictoryBoundsRejectTheWholeScan(int? minError, int? minWarning, int? maxWarning, int? maxError)
+    {
+        var invalid = new Result("Range", 1, limitMinError: minError, limitMinWarning: minWarning,
+            limitMaxWarning: maxWarning, limitMaxError: maxError, limitMode: 1);
+        var error = Assert.Throws<InvalidOperationException>(() => invalid.ToXElement());
+        Assert.Contains("Range", error.Message);
+        Assert.Contains("limit", error.Message);
+        var xml = XElement.Parse(new List<Result> { new Result("Good", 1), invalid }.ToXml());
+        Assert.Equal("1", (string)xml.Element("error"));
+        Assert.Equal(error.Message, (string)xml.Element("text"));
+        Assert.Empty(xml.Elements("result"));
+    }
+
+    [Fact]
+    public void RepeatedUpdatesValidateTheFinalRangeAndAllowEqualBounds()
+    {
+        var channel = new Channel("Latency", 2.5).WithErrorLimit(min: 1.5, max: 4.5)
+            .WithWarningLimit(min: 2.5).WithWarningLimit(max: 2.25);
+        Assert.Throws<InvalidOperationException>(() => channel.ToXElement());
+        channel.WithWarningLimit(max: 2.5).WithErrorLimit(min: 2.5, max: 2.5);
+        Assert.Equal("2.5", (string)channel.ToXElement().Element("limitMaxError"));
+    }
 }

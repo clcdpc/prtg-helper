@@ -61,8 +61,23 @@ Use `SensorResult.Failure` when the scan cannot supply usable measurements.
 
 PRTG applies visibility, decimal places, lookups, limit messages and thresholds
 when it creates a channel. Change existing channels in PRTG.
-`WithWarningLimit` and `WithErrorLimit` accept finite `double` bounds in the
-measurement's units. Supply `min`, `max`, or both. Repeated calls preserve
+
+`WithWarningLimit` and `WithErrorLimit` accept finite `double` bounds.
+For absolute readings, a fractional limit enables floating-point output even
+when the current reading is a whole number. For `Difference` counters, supply
+limits as rates per second. A fractional rate preserves the raw counter type.
+
+At serialization the supplied bounds must follow this order, skipping any
+omitted bounds. Equal values are allowed.
+
+```text
+minimum error <= minimum warning <= maximum warning <= maximum error
+```
+
+Conflicting limits fail the entire scan. Standalone channel serialization
+throws `InvalidOperationException` for the same configuration.
+
+Supply `min`, `max`, or both. Repeated calls preserve
 unspecified bounds and messages. These helpers enable limits unless a mode
 is already set. Use `WithLimitMode(PrtgLimitMode.Disabled)` to store inactive
 thresholds. Use `WithDecimalMode(PrtgDecimalMode.All)` to show all decimal places.

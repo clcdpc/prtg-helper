@@ -117,13 +117,13 @@ namespace Clc.Prtg
         /// <summary>Short display label for a channel with a custom unit.</summary>
         public string CustomUnit { get; set; }
 
-        /// <summary>Lower warning threshold in the same units as the measurement.</summary>
+        /// <summary>Lower warning threshold for an absolute reading or per-second counter rate.</summary>
         public double? MinimumWarning { get; set; }
-        /// <summary>Lower error threshold in the same units as the measurement.</summary>
+        /// <summary>Lower error threshold for an absolute reading or per-second counter rate.</summary>
         public double? MinimumError { get; set; }
-        /// <summary>Upper warning threshold in the same units as the measurement.</summary>
+        /// <summary>Upper warning threshold for an absolute reading or per-second counter rate.</summary>
         public double? MaximumWarning { get; set; }
-        /// <summary>Upper error threshold in the same units as the measurement.</summary>
+        /// <summary>Upper error threshold for an absolute reading or per-second counter rate.</summary>
         public double? MaximumError { get; set; }
         /// <summary>Additional sensor text when a warning limit is crossed.</summary>
         public string LimitWarningMessage { get; set; }
@@ -228,6 +228,9 @@ namespace Clc.Prtg
         private static bool ValidLimit(double? value) =>
             !value.HasValue || (!double.IsNaN(value.Value) && !double.IsInfinity(value.Value));
 
+        private static bool IsFractional(double? value) =>
+            value.HasValue && value.Value != Math.Truncate(value.Value);
+
         private static int? Flag(bool? value) => value.HasValue ? (value.Value ? 1 : 0) : (int?)null;
 
         private bool TryGetMeasurement(out bool floatingPoint)
@@ -294,11 +297,24 @@ namespace Clc.Prtg
                 return false;
             }
 
+            // Compare every pair because any of the four bounds can be omitted.
+            if (MinimumError > MinimumWarning || MinimumError > MaximumWarning || MinimumError > MaximumError ||
+                MinimumWarning > MaximumWarning || MinimumWarning > MaximumError || MaximumWarning > MaximumError)
+            {
+                error = $"Channel '{Name}' has conflicting limits. Expected minimum error <= minimum warning <= maximum warning <= maximum error.";
+                return false;
+            }
+
             if (LimitMode.HasValue && LimitMode != 0 && LimitMode != 1)
             {
                 error = $"Channel '{Name}' requires limit mode 0 (disabled) or 1 (enabled).";
                 return false;
             }
+
+            // Difference limits apply to a rate. Keep the original counter's numeric type.
+            if (Mode != PrtgMode.Difference && (IsFractional(MinimumWarning) || IsFractional(MaximumWarning) ||
+                IsFractional(MinimumError) || IsFractional(MaximumError)))
+                floatingPoint = true;
 
             error = null;
             string decimalMode = DecimalMode == 0 ? "Auto" : DecimalMode == 1 ? "All" : null;

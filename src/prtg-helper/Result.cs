@@ -54,7 +54,7 @@ namespace Clc.Prtg
             return null;
         }
 
-        private static string SensorText(string text)
+        internal static string SensorText(string text)
         {
             // PRTG stops displaying a message at the first number sign.
             text = text?.Replace('#', ' ');
@@ -102,10 +102,29 @@ namespace Clc.Prtg
         public string ValueLookupName { get; set; }
         public string Unit { get; set; }
         public string CustomUnit { get; set; }
-        public int? LimitMinWarning { get; set; }
-        public int? LimitMinError { get; set; }
-        public int? LimitMaxWarning { get; set; }
-        public int? LimitMaxError { get; set; }
+
+        /// <summary>Lower warning threshold in the same units as the measurement.</summary>
+        public double? MinimumWarning { get; set; }
+        /// <summary>Lower error threshold in the same units as the measurement.</summary>
+        public double? MinimumError { get; set; }
+        /// <summary>Upper warning threshold in the same units as the measurement.</summary>
+        public double? MaximumWarning { get; set; }
+        /// <summary>Upper error threshold in the same units as the measurement.</summary>
+        public double? MaximumError { get; set; }
+        /// <summary>Additional sensor text when a warning limit is crossed.</summary>
+        public string LimitWarningMessage { get; set; }
+        /// <summary>Additional sensor text when an error limit is crossed.</summary>
+        public string LimitErrorMessage { get; set; }
+
+        /// <summary>Legacy integer view of <see cref="MinimumWarning"/>. Null if absent or not an exact Int32.</summary>
+        public int? LimitMinWarning { get => AsInteger(MinimumWarning); set => MinimumWarning = value; }
+        /// <summary>Legacy integer view of <see cref="MinimumError"/>. Null if absent or not an exact Int32.</summary>
+        public int? LimitMinError { get => AsInteger(MinimumError); set => MinimumError = value; }
+        /// <summary>Legacy integer view of <see cref="MaximumWarning"/>. Null if absent or not an exact Int32.</summary>
+        public int? LimitMaxWarning { get => AsInteger(MaximumWarning); set => MaximumWarning = value; }
+        /// <summary>Legacy integer view of <see cref="MaximumError"/>. Null if absent or not an exact Int32.</summary>
+        public int? LimitMaxError { get => AsInteger(MaximumError); set => MaximumError = value; }
+
         /// <summary>0 selects Auto, 1 selects All, and null uses the PRTG default.</summary>
         public int? DecimalMode { get; set; }
         public int? LimitMode { get; set; }
@@ -160,6 +179,37 @@ namespace Clc.Prtg
             LimitMode = (int)mode;
             return this;
         }
+
+        /// <summary>Sets the supplied warning bounds and optional message. Enables limits unless a mode was specified.</summary>
+        /// <exception cref="ArgumentException">Neither bound was supplied.</exception>
+        public Channel WithWarningLimit(double? min = null, double? max = null, string message = null)
+        {
+            if (!min.HasValue && !max.HasValue) throw new ArgumentException("Supply a minimum or maximum warning limit.");
+            MinimumWarning = min ?? MinimumWarning;
+            MaximumWarning = max ?? MaximumWarning;
+            LimitWarningMessage = message ?? LimitWarningMessage;
+            LimitMode = LimitMode ?? (int)PrtgLimitMode.Enabled;
+            return this;
+        }
+
+        /// <summary>Sets the supplied error bounds and optional message. Enables limits unless a mode was specified.</summary>
+        /// <exception cref="ArgumentException">Neither bound was supplied.</exception>
+        public Channel WithErrorLimit(double? min = null, double? max = null, string message = null)
+        {
+            if (!min.HasValue && !max.HasValue) throw new ArgumentException("Supply a minimum or maximum error limit.");
+            MinimumError = min ?? MinimumError;
+            MaximumError = max ?? MaximumError;
+            LimitErrorMessage = message ?? LimitErrorMessage;
+            LimitMode = LimitMode ?? (int)PrtgLimitMode.Enabled;
+            return this;
+        }
+
+        private static int? AsInteger(double? value) =>
+            value >= int.MinValue && value <= int.MaxValue && value == Math.Truncate(value.Value)
+                ? (int?)value.Value : null;
+
+        private static bool ValidLimit(double? value) =>
+            !value.HasValue || (!double.IsNaN(value.Value) && !double.IsInfinity(value.Value));
 
         private static int? Flag(bool? value) => value.HasValue ? (value.Value ? 1 : 0) : (int?)null;
 
@@ -218,6 +268,13 @@ namespace Clc.Prtg
                 return false;
             }
 
+            if (!ValidLimit(MinimumWarning) || !ValidLimit(MaximumWarning) ||
+                !ValidLimit(MinimumError) || !ValidLimit(MaximumError))
+            {
+                error = $"Channel '{Name}' requires finite limits.";
+                return false;
+            }
+
             if (LimitMode.HasValue && LimitMode != 0 && LimitMode != 1)
             {
                 error = $"Channel '{Name}' requires limit mode 0 (disabled) or 1 (enabled).";
@@ -232,10 +289,12 @@ namespace Clc.Prtg
                 .AddElement("valueLookup", ValueLookupName)
                 .AddElement("unit", Unit)
                 .AddElement("customUnit", CustomUnit)
-                .AddElement("limitMinWarning", LimitMinWarning)
-                .AddElement("limitMinError", LimitMinError)
-                .AddElement("limitMaxWarning", LimitMaxWarning)
-                .AddElement("limitMaxError", LimitMaxError)
+                .AddElement("limitMinWarning", MinimumWarning)
+                .AddElement("limitMinError", MinimumError)
+                .AddElement("limitMaxWarning", MaximumWarning)
+                .AddElement("limitMaxError", MaximumError)
+                .AddElement("limitWarningMsg", SensorResult.SensorText(LimitWarningMessage))
+                .AddElement("limitErrorMsg", SensorResult.SensorText(LimitErrorMessage))
                 .AddElement("limitMode", LimitMode)
                 .AddElement("decimalMode", decimalMode)
                 .AddElement("mode", Mode?.ToString())

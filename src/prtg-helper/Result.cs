@@ -1,30 +1,61 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Xml.Linq;
 
 namespace Clc.Prtg
 {
     public sealed class SensorResult
     {
+        public const int MaxChannels = 50;
+        private const int MaxTextLength = 2000;
+
         public bool Error { get; set; }
         public string Text { get; set; }
         public List<Channel> Channels { get; set; } = new List<Channel>();
+
+        private string GetError()
+        {
+            if (Error)
+                return string.IsNullOrWhiteSpace(Text) ? "Sensor check failed." : Text;
+            if (Channels == null || Channels.Count == 0)
+                return string.IsNullOrWhiteSpace(Text) ? "No channels returned." : Text;
+            if (Channels.Count > MaxChannels)
+                return $"Scan has {Channels.Count} channels. PRTG supports up to {MaxChannels}. Split the scan across sensors.";
+
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var channel in Channels)
+            {
+                if (string.IsNullOrWhiteSpace(channel?.Name))
+                    return "Each PRTG channel needs a name.";
+                if (!names.Add(channel.Name.Trim()))
+                    return $"Duplicate PRTG channel name: {channel.Name}";
+            }
+            return null;
+        }
+
+        private static string SensorText(string text)
+        {
+            // PRTG stops displaying a message at the first number sign.
+            text = text?.Replace('#', ' ');
+            if (text == null || text.Length <= MaxTextLength) return text;
+            int end = MaxTextLength - 1;
+            if (char.IsHighSurrogate(text[end - 1])) end--;
+            return text.Substring(0, end) + "\u2026";
+        }
 
         public override string ToString()
         {
             var root = new XElement("prtg");
             // PRTG discards all measurements when a sensor reports an error.
-            if (Error || Channels == null || Channels.Count == 0)
-            {
+            string error = GetError();
+            if (error != null)
                 root.AddElement("error", 1);
-                root.AddElement("text", string.IsNullOrWhiteSpace(Text)
-                    ? (Error ? "Sensor check failed." : "No channels returned.") : Text);
-            }
             else
-            {
                 foreach (var channel in Channels)
                     root.Add(channel.ToXElement());
-                root.AddElement("text", Text);
-            }
+
+            root.AddElement("text", SensorText(error ?? Text));
             return root.ToString();
         }
     }
@@ -76,11 +107,21 @@ namespace Clc.Prtg
             LimitMode = limitMode;
         }
 
+        private bool IsFloatingPoint()
+        {
+            if (Value is decimal || Value is double || Value is float) return true;
+            // The legacy Result API also accepts numbers as invariant strings.
+            return Value is string text &&
+                !long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out _) &&
+                double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+        }
+
         public XElement ToXElement()
         {
             return new XElement("result")
                 .AddElement("channel", Name)
                 .AddElement("value", Value)
+                .AddElement("float", IsFloatingPoint() ? (int?)1 : null)
                 .AddElement("valueLookup", ValueLookupName)
                 .AddElement("unit", Unit)
                 .AddElement("customUnit", CustomUnit)

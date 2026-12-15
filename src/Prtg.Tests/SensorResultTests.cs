@@ -62,4 +62,78 @@ public class SensorResultTests
         Assert.Equal("Custom", xml.Element("unit").Value);
         Assert.Equal("ms", xml.Element("customUnit").Value);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MessagesRespectPrtgTextLimits(bool error)
+    {
+        var sensor = new SensorResult
+        {
+            Error = error,
+            Text = "A#B" + new string('x', 1995) + "\U0001F680" + "tail",
+            Channels = { new Channel("First", 123) }
+        };
+        var xml = XElement.Parse(sensor.ToString());
+        var text = xml.Element("text").Value;
+        Assert.DoesNotContain("#", text);
+        Assert.Contains("B", text);
+        Assert.InRange(text.Length, 1998, 2000);
+        Assert.DoesNotContain('\uFFFD', text);
+        Assert.EndsWith("\u2026", text, System.StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExactlyTwoThousandCharactersRemainIntact()
+    {
+        var sensor = new SensorResult { Error = true, Text = new string('x', 2000) };
+        Assert.Equal(sensor.Text, XElement.Parse(sensor.ToString()).Element("text").Value);
+    }
+
+    [Fact]
+    public void FractionalMeasurementsUseFloatingPointMode()
+    {
+        foreach (object value in new object[] { 1.25m, 1.25f, 1.25d, "1.25" })
+        {
+            var xml = new Channel("Latency", value, "ms").ToXElement();
+            Assert.Equal("1.25", xml.Element("value").Value);
+            Assert.Equal("1", (string)xml.Element("float"));
+        }
+        Assert.Null(new Channel("Count", 2L).ToXElement().Element("float"));
+        Assert.Null(new Result("Count", "2").ToXElement().Element("float"));
+    }
+
+    [Theory]
+    [InlineData(50)]
+    [InlineData(51)]
+    public void OversizedScansFailWithoutTruncatingChannels(int count)
+    {
+        var sensor = new SensorResult();
+        for (int i = 0; i < count; i++)
+            sensor.Channels.Add(new Channel("Channel " + i, i));
+        var xml = XElement.Parse(sensor.ToString());
+        if (count == 50)
+        {
+            Assert.Null(xml.Element("error"));
+            Assert.Equal(50, xml.Elements("result").Count());
+        }
+        else
+        {
+            Assert.Equal("1", (string)xml.Element("error"));
+            Assert.Contains("50", xml.Element("text").Value);
+            Assert.Empty(xml.Elements("result"));
+        }
+    }
+
+    [Theory]
+    [InlineData("first")]
+    [InlineData(" FIRST ")]
+    [InlineData(" ")]
+    public void InvalidChannelNamesReturnAnError(string second)
+    {
+        var sensor = new SensorResult { Channels = { new Channel("First", 1), new Channel(second, 2) } };
+        var xml = XElement.Parse(sensor.ToString());
+        Assert.Equal("1", (string)xml.Element("error"));
+        Assert.Empty(xml.Elements("result"));
+    }
 }

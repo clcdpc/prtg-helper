@@ -1,24 +1,20 @@
-﻿using Clc.Prtg;
+using Clc.Prtg;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace testapp
 {
     class Program
     {
-        static void Main(string[] args)
+        static void Main()
         {
-            var foo = new List<Result>
+            var results = new List<Result>
             {
-                new Result("test channel 1", "1.234", "foo.bar.baz", "ms", limitMinWarning: 1),
-                new Result("test channel 1", "1.234", "foo.bar.baz")
+                new Result("API latency", 1.234m, customUnit: "ms", limitMaxWarning: 100, limitMode: 1),
+                new Result("Search latency", 25, customUnit: "ms")
             };
 
-            var bar = foo.ToXml();
-            var baz = bar;
+            Console.WriteLine(results.ToXml());
         }
     }
 }

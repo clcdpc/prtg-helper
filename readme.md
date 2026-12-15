@@ -17,7 +17,12 @@ scan.Channels.Add(new Clc.Prtg.Channel("Second", 25, "ms"));
 Console.WriteLine(scan.ToString());
 ```
 
-Use unique channel names. Set `limitMode` to 1 to enable configured limits when PRTG first creates the channel.
+A sensor accepts up to 50 channels with distinct, nonblank names. A duplicate or oversized
+scan returns a sensor error so measurements are never silently dropped. Decimal, float
+and double values automatically enable PRTG floating-point mode. Prefer numeric values
+over strings. Numeric strings use a period as the decimal separator.
+
+Set `limitMode` to 1 to enable configured limits when PRTG first creates the channel.
 The original `List<Result>.ToXml()` API still works. See the test app for an example.
 The third positional argument to `Result` is the lookup name. For `Channel` it is the custom unit.
 
@@ -27,6 +32,9 @@ The third positional argument to `Result` is the lookup name. For `Channel` it i
 var failure = new Clc.Prtg.SensorResult { Error = true, Text = "Search timed out" };
 Console.WriteLine(failure.ToString());
 ```
+
+Messages are limited to 2,000 characters. The helper replaces number signs with spaces
+because PRTG stops displaying text at the first number sign.
 
 An error response omits all measurements. An empty scan also produces an error.
 See the [PRTG custom sensor format](https://www.paessler.com/manuals/prtg/custom_sensors).

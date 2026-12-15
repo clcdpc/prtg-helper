@@ -1,8 +1,5 @@
-﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Xml.Linq;
 
 namespace Clc.Prtg
@@ -12,18 +9,14 @@ namespace Clc.Prtg
         public static XElement AddElement(this XElement element, string name, object content)
         {
             if (content != null)
-            {
                 element.Add(new XElement(name, content));
-            }
-
             return element;
         }
 
-        public static string ToXml(this List<Channel> results)
-        {
-            var prtgElement = new XElement("prtg");
-            results.ForEach(r => prtgElement.Add(r.ToXElement()));
-            return new XDocument(prtgElement).ToString();
-        }
+        public static string ToXml(this List<Result> results) =>
+            new SensorResult { Channels = results.Cast<Channel>().ToList() }.ToString();
+
+        public static string ToXml(this List<Channel> results) =>
+            new SensorResult { Channels = results }.ToString();
     }
 }

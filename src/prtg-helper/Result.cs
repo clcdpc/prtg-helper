@@ -1,26 +1,46 @@
-﻿using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Xml.Linq;
 
 namespace Clc.Prtg
 {
-    public class Result
+    public sealed class SensorResult
     {
         public bool Error { get; set; }
         public string Text { get; set; }
-        public List<Channel> Channels { get; set; }
+        public List<Channel> Channels { get; set; } = new List<Channel>();
 
         public override string ToString()
         {
-            var prtgElement = new XElement("prtg");
-            prtgElement.AddElement("error", Error ? 1 : 0);
-            prtgElement.AddElement("text", Text);
-            Channels.ForEach(r => prtgElement.Add(r.ToXElement()));
-            return new XDocument(prtgElement).ToString();
+            var root = new XElement("prtg");
+            // PRTG discards all measurements when a sensor reports an error.
+            if (Error || Channels == null || Channels.Count == 0)
+            {
+                root.AddElement("error", 1);
+                root.AddElement("text", string.IsNullOrWhiteSpace(Text)
+                    ? (Error ? "Sensor check failed." : "No channels returned.") : Text);
+            }
+            else
+            {
+                foreach (var channel in Channels)
+                    root.Add(channel.ToXElement());
+                root.AddElement("text", Text);
+            }
+            return root.ToString();
         }
+    }
+
+    // Preserve the original single-channel Result API, including positional arguments.
+    public class Result : Channel
+    {
+        public string Channel { get => Name; set => Name = value; }
+
+        public Result() { }
+
+        public Result(string channel, object value, string valueLookupName = null, string unit = null,
+            string customUnit = null, int? limitMinWarning = null, int? limitMinError = null,
+            int? limitMaxWarning = null, int? limitMaxError = null, int? decimalMode = null, int? limitMode = null)
+            : base(channel, value, customUnit, valueLookupName, unit, limitMinWarning, limitMinError,
+                limitMaxWarning, limitMaxError, decimalMode, limitMode) { }
     }
 
     public class Channel
@@ -36,14 +56,12 @@ namespace Clc.Prtg
         public int? LimitMaxError { get; set; }
         public int? DecimalMode { get; set; }
         public int? LimitMode { get; set; }
-        public int? Error { get; set; }
 
-        public Channel()
-        {
+        public Channel() { }
 
-        }
-
-        public Channel(string channel, object value, string customUnit = null, string valueLookupName = null, string unit = null, int? limitMinWarning = null, int? limitMinError = null, int? limitMaxWarning = null, int? limitMaxError = null, int? decimalMode = null, int? limitMode = null)
+        public Channel(string channel, object value, string customUnit = null, string valueLookupName = null,
+            string unit = null, int? limitMinWarning = null, int? limitMinError = null,
+            int? limitMaxWarning = null, int? limitMaxError = null, int? decimalMode = null, int? limitMode = null)
         {
             Name = channel;
             Value = value;
@@ -53,13 +71,14 @@ namespace Clc.Prtg
             LimitMinWarning = limitMinWarning;
             LimitMinError = limitMinError;
             LimitMaxWarning = limitMaxWarning;
+            LimitMaxError = limitMaxError;
             DecimalMode = decimalMode;
             LimitMode = limitMode;
         }
 
         public XElement ToXElement()
         {
-            var resultElement = new XElement("result")
+            return new XElement("result")
                 .AddElement("channel", Name)
                 .AddElement("value", Value)
                 .AddElement("valueLookup", ValueLookupName)
@@ -69,9 +88,8 @@ namespace Clc.Prtg
                 .AddElement("limitMinError", LimitMinError)
                 .AddElement("limitMaxWarning", LimitMaxWarning)
                 .AddElement("limitMaxError", LimitMaxError)
+                .AddElement("limitMode", LimitMode)
                 .AddElement("decimalMode", DecimalMode);
-
-            return resultElement;
         }
 
         public override string ToString() => ToXElement().ToString();

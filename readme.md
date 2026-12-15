@@ -1,20 +1,32 @@
-# Usage
+# PRTG helper
 
-var prtg = new[]
-{
-	new Result("first channel", 123.45, option1:"value", option2: "value"),                
-	new Result("second channel", 12)
-};
+Build the solution with Visual Studio MSBuild and the .NET Framework 4.8 targeting pack.
+The test project also requires the .NET SDK.
 
-Console.WriteLine(prtg.ToXml());
+```powershell
+msbuild src\prtg-helper.sln /restore /t:Rebuild /p:Configuration=Release
+dotnet test src\Prtg.Tests --no-build -c Release
+```
 
-# Available Options
-* ValueLookupName
-* Unit
-* CustomUnit
-* LimitMinWarning
-* LimitMinError
-* LimitMaxWarning
-* LimitMaxError
-* DecimalMode
-* LimitMode
+## Return measurements
+
+```csharp
+var scan = new Clc.Prtg.SensorResult();
+scan.Channels.Add(new Clc.Prtg.Channel("First", 120, "ms", limitMaxError: 500, limitMode: 1));
+scan.Channels.Add(new Clc.Prtg.Channel("Second", 25, "ms"));
+Console.WriteLine(scan.ToString());
+```
+
+Use unique channel names. Set `limitMode` to 1 to enable configured limits when PRTG first creates the channel.
+The original `List<Result>.ToXml()` API still works. See the test app for an example.
+The third positional argument to `Result` is the lookup name. For `Channel` it is the custom unit.
+
+## Report a failed scan
+
+```csharp
+var failure = new Clc.Prtg.SensorResult { Error = true, Text = "Search timed out" };
+Console.WriteLine(failure.ToString());
+```
+
+An error response omits all measurements. An empty scan also produces an error.
+See the [PRTG custom sensor format](https://www.paessler.com/manuals/prtg/custom_sensors).

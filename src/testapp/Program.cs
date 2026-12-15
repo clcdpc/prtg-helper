@@ -1,4 +1,4 @@
-﻿using prtg_helper;
+﻿using Clc.Prtg;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,7 +11,14 @@ namespace testapp
     {
         static void Main(string[] args)
         {
-            var test = new Result();
+            var foo = new List<Result>
+            {
+                new Result("test channel 1", "1.234", "foo.bar.baz", "ms", limitMinWarning: 1),
+                new Result("test channel 1", "1.234", "foo.bar.baz")
+            };
+
+            var bar = foo.ToXml();
+            var baz = bar;
         }
     }
 }

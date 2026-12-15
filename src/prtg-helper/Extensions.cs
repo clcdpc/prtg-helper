@@ -7,7 +7,7 @@ namespace Clc.Prtg
 {
     public static class Extensions
     {
-        private static string SanitizeXmlText(string text)
+        internal static string SanitizeXmlText(string text)
         {
             char[] cleaned = null;
             for (int i = 0; i < text.Length; i++)
@@ -35,9 +35,9 @@ namespace Clc.Prtg
         }
 
         public static string ToXml(this List<Result> results) =>
-            new SensorResult { Channels = results.Cast<Channel>().ToList() }.ToString();
+            new SensorResult { Channels = results.Cast<Channel>().ToList() }.ToXml();
 
         public static string ToXml(this List<Channel> results) =>
-            new SensorResult { Channels = results }.ToString();
+            new SensorResult { Channels = results }.ToXml();
     }
 }

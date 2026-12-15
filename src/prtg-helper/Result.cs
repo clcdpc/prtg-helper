@@ -14,6 +14,20 @@ namespace Clc.Prtg
         public string Text { get; set; }
         public List<Channel> Channels { get; set; } = new List<Channel>();
 
+        /// <summary>Creates a failed scan. PRTG ignores all measurements in an error response.</summary>
+        public static SensorResult Failure(string message) => new SensorResult { Error = true, Text = message };
+
+        /// <summary>Adds a measurement and returns the channel for further configuration.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">The unit is undefined.</exception>
+        public Channel AddChannel(string name, object value, PrtgUnit? unit = null)
+        {
+            var channel = new Channel(name, value);
+            if (unit.HasValue) channel.WithUnit(unit.Value);
+            if (Channels == null) Channels = new List<Channel>();
+            Channels.Add(channel);
+            return channel;
+        }
+
         private string BuildResults(XElement root)
         {
             if (Error)
@@ -33,8 +47,6 @@ namespace Clc.Prtg
 
                 // Distinct inputs can become identical after XML cleanup.
                 string name = (string)measurement.Element("channel");
-                if (string.IsNullOrWhiteSpace(name))
-                    return "Each PRTG channel needs a name.";
                 if (!names.Add(name.Trim()))
                     return $"Duplicate PRTG channel name: {name}";
                 root.Add(measurement);
@@ -52,7 +64,8 @@ namespace Clc.Prtg
             return text.Substring(0, end) + "\u2026";
         }
 
-        public override string ToString()
+        /// <summary>Returns a complete PRTG XML response, replacing invalid scans with a sensor error.</summary>
+        public string ToXml()
         {
             var root = new XElement("prtg");
             // PRTG discards all measurements when a sensor reports an error.
@@ -63,6 +76,9 @@ namespace Clc.Prtg
             root.AddElement("text", SensorText(error ?? Text));
             return root.ToString();
         }
+
+        /// <inheritdoc cref="ToXml"/>
+        public override string ToString() => ToXml();
     }
 
     // Preserve the original single-channel Result API, including positional arguments.
@@ -94,6 +110,15 @@ namespace Clc.Prtg
         public int? DecimalMode { get; set; }
         public int? LimitMode { get; set; }
 
+        /// <summary>Set the sensor to Warning while retaining measurements. Null omits the flag.</summary>
+        public bool? Warning { get; set; }
+        /// <summary>Initial visibility in graphs. Null leaves the PRTG default.</summary>
+        public bool? ShowChart { get; set; }
+        /// <summary>Initial visibility in tables. Null leaves the PRTG default.</summary>
+        public bool? ShowTable { get; set; }
+        /// <summary>Interpret the reading as an absolute value or a counter. Null omits the mode.</summary>
+        public PrtgMode? Mode { get; set; }
+
         public Channel() { }
 
         public Channel(string channel, object value, string customUnit = null, string valueLookupName = null,
@@ -112,6 +137,31 @@ namespace Clc.Prtg
             DecimalMode = decimalMode;
             LimitMode = limitMode;
         }
+
+        /// <summary>Sets a built-in unit and returns this channel.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">The unit is undefined.</exception>
+        public Channel WithUnit(PrtgUnit unit)
+        {
+            if (!Enum.IsDefined(typeof(PrtgUnit), unit)) throw new ArgumentOutOfRangeException(nameof(unit));
+            Unit = unit.ToString();
+            return this;
+        }
+
+        /// <summary>Sets the initial decimal places option and returns this channel.</summary>
+        public Channel WithDecimalMode(PrtgDecimalMode mode)
+        {
+            DecimalMode = (int)mode;
+            return this;
+        }
+
+        /// <summary>Sets the initial limit mode and returns this channel.</summary>
+        public Channel WithLimitMode(PrtgLimitMode mode)
+        {
+            LimitMode = (int)mode;
+            return this;
+        }
+
+        private static int? Flag(bool? value) => value.HasValue ? (value.Value ? 1 : 0) : (int?)null;
 
         private bool TryGetMeasurement(out bool floatingPoint)
         {
@@ -146,6 +196,17 @@ namespace Clc.Prtg
         internal bool TryToXElement(out XElement result, out string error)
         {
             result = null;
+            string name = Name == null ? null : Extensions.SanitizeXmlText(Name);
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                error = "Each PRTG channel needs a name.";
+                return false;
+            }
+            if (Mode.HasValue && !Enum.IsDefined(typeof(PrtgMode), Mode.Value))
+            {
+                error = $"Channel '{Name}' requires Absolute or Difference mode.";
+                return false;
+            }
             if (!TryGetMeasurement(out bool floatingPoint))
             {
                 error = $"Channel '{Name}' requires a finite numeric measurement.";
@@ -165,8 +226,7 @@ namespace Clc.Prtg
 
             error = null;
             string decimalMode = DecimalMode == 0 ? "Auto" : DecimalMode == 1 ? "All" : null;
-            result = new XElement("result")
-                .AddElement("channel", Name)
+            result = new XElement("result", new XElement("channel", name))
                 .AddElement("value", Value)
                 .AddElement("float", floatingPoint ? (int?)1 : null)
                 .AddElement("valueLookup", ValueLookupName)
@@ -177,7 +237,11 @@ namespace Clc.Prtg
                 .AddElement("limitMaxWarning", LimitMaxWarning)
                 .AddElement("limitMaxError", LimitMaxError)
                 .AddElement("limitMode", LimitMode)
-                .AddElement("decimalMode", decimalMode);
+                .AddElement("decimalMode", decimalMode)
+                .AddElement("mode", Mode?.ToString())
+                .AddElement("warning", Flag(Warning))
+                .AddElement("showChart", Flag(ShowChart))
+                .AddElement("showTable", Flag(ShowTable));
             return true;
         }
 

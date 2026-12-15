@@ -11,6 +11,14 @@ msbuild src\prtg-helper.sln /restore /t:Rebuild /p:Configuration=Release
 dotnet test src\Prtg.Tests --no-build -c Release
 ```
 
+## Release output
+
+The Release build writes the library to
+`src\prtg-helper\bin\Release\netstandard2.0\prtg-helper.dll` relative to the repository root.
+Use this path for manual copies and deployment scripts. An older .NET Framework
+DLL may still exist directly under `bin\Release`. Project references resolve the
+new path automatically.
+
 ## Return measurements
 
 ```csharp

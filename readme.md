@@ -1,7 +1,10 @@
 # PRTG helper
 
-Build the solution with Visual Studio MSBuild and the .NET Framework 4.8 targeting pack.
-The test project also requires the .NET SDK.
+The library targets .NET Standard 2.0. The same `prtg-helper.dll` is used by the
+.NET Framework 4.8 sample and by the test suite on both `net48` and `net10.0`.
+
+Build and run the full suite on Windows with Visual Studio MSBuild, the .NET 10 SDK
+and the .NET Framework 4.8 targeting pack. The test command runs both targets.
 
 ```powershell
 msbuild src\prtg-helper.sln /restore /t:Rebuild /p:Configuration=Release

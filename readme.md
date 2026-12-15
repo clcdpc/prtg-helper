@@ -89,7 +89,9 @@ The original integer properties (such as `LimitMinWarning`) share storage with
 the fractional properties (such as `MinimumWarning`). Reading an integer
 property returns null when the bound is absent or cannot be represented
 exactly as an `Int32`. Setting either property to null clears that bound.
-Setting properties directly preserves the original limit activation behavior.
+Clearing the last bound also removes automatic limit activation. An explicit
+limit mode survives clearing all bounds, whether set through the constructor,
+`LimitMode` or `WithLimitMode`. Setting bounds directly does not enable limits.
 
 The optional `decimalMode` argument keeps its integer API. Pass `0` for `Auto` or
 `1` for `All`. Omitting it uses the PRTG default. Other values are rejected.

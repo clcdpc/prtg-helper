@@ -106,6 +106,10 @@ namespace Clc.Prtg
     /// <summary>A named numeric measurement and its optional PRTG channel settings.</summary>
     public class Channel
     {
+        private double? minimumWarning, minimumError, maximumWarning, maximumError;
+        private int? explicitLimitMode;
+        private bool limitsEnabledAutomatically;
+
         /// <summary>Unique, nonblank channel name.</summary>
         public string Name { get; set; }
         /// <summary>A finite numeric reading or an invariant numeric string.</summary>
@@ -118,13 +122,13 @@ namespace Clc.Prtg
         public string CustomUnit { get; set; }
 
         /// <summary>Lower warning threshold for an absolute reading or per-second counter rate.</summary>
-        public double? MinimumWarning { get; set; }
+        public double? MinimumWarning { get => minimumWarning; set => SetLimit(ref minimumWarning, value); }
         /// <summary>Lower error threshold for an absolute reading or per-second counter rate.</summary>
-        public double? MinimumError { get; set; }
+        public double? MinimumError { get => minimumError; set => SetLimit(ref minimumError, value); }
         /// <summary>Upper warning threshold for an absolute reading or per-second counter rate.</summary>
-        public double? MaximumWarning { get; set; }
+        public double? MaximumWarning { get => maximumWarning; set => SetLimit(ref maximumWarning, value); }
         /// <summary>Upper error threshold for an absolute reading or per-second counter rate.</summary>
-        public double? MaximumError { get; set; }
+        public double? MaximumError { get => maximumError; set => SetLimit(ref maximumError, value); }
         /// <summary>Additional sensor text when a warning limit is crossed.</summary>
         public string LimitWarningMessage { get; set; }
         /// <summary>Additional sensor text when an error limit is crossed.</summary>
@@ -141,8 +145,17 @@ namespace Clc.Prtg
 
         /// <summary>0 selects Auto, 1 selects All, and null uses the PRTG default.</summary>
         public int? DecimalMode { get; set; }
-        /// <summary>0 disables limits, 1 enables them, and null omits the setting.</summary>
-        public int? LimitMode { get; set; }
+        /// <summary>0 disables limits, 1 enables them, and null omits the setting.
+        /// Explicit modes survive clearing the last threshold. Automatic activation ends with the last threshold.</summary>
+        public int? LimitMode
+        {
+            get => limitsEnabledAutomatically ? (int)PrtgLimitMode.Enabled : explicitLimitMode;
+            set
+            {
+                explicitLimitMode = value;
+                limitsEnabledAutomatically = false;
+            }
+        }
 
         /// <summary>Set the sensor to Warning while retaining measurements. Null omits the flag.</summary>
         public bool? Warning { get; set; }
@@ -205,7 +218,7 @@ namespace Clc.Prtg
             MinimumWarning = min ?? MinimumWarning;
             MaximumWarning = max ?? MaximumWarning;
             LimitWarningMessage = message ?? LimitWarningMessage;
-            LimitMode = LimitMode ?? (int)PrtgLimitMode.Enabled;
+            limitsEnabledAutomatically = !explicitLimitMode.HasValue;
             return this;
         }
 
@@ -217,8 +230,16 @@ namespace Clc.Prtg
             MinimumError = min ?? MinimumError;
             MaximumError = max ?? MaximumError;
             LimitErrorMessage = message ?? LimitErrorMessage;
-            LimitMode = LimitMode ?? (int)PrtgLimitMode.Enabled;
+            limitsEnabledAutomatically = !explicitLimitMode.HasValue;
             return this;
+        }
+
+        private void SetLimit(ref double? bound, double? value)
+        {
+            bound = value;
+            if (!minimumWarning.HasValue && !maximumWarning.HasValue &&
+                !minimumError.HasValue && !maximumError.HasValue)
+                limitsEnabledAutomatically = false;
         }
 
         private static int? AsInteger(double? value) =>

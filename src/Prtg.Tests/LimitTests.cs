@@ -178,4 +178,65 @@ public class LimitTests
         channel.WithWarningLimit(max: 2.5).WithErrorLimit(min: 2.5, max: 2.5);
         Assert.Equal("2.5", (string)channel.ToXElement().Element("limitMaxError"));
     }
+
+    [Fact]
+    public void AutomaticModeEndsWhenTheLastBoundIsCleared()
+    {
+        var channel = new Result("Temperature", 20);
+        channel.WithWarningLimit(min: 15.5, max: 30).WithErrorLimit(min: 10, max: 35.5);
+        channel.MinimumWarning = null;
+        channel.LimitMaxWarning = null;
+        channel.LimitMinError = null;
+        Assert.Equal(1, channel.LimitMode);
+        Assert.Equal("1", (string)channel.ToXElement().Element("limitMode"));
+
+        channel.MaximumError = null;
+        Assert.Null(channel.LimitMode);
+        Assert.Null(channel.ToXElement().Element("limitMode"));
+
+        // Direct assignment preserves the legacy opt-in behavior.
+        channel.LimitMinWarning = 15;
+        Assert.Null(channel.LimitMode);
+        channel.WithWarningLimit(max: 30);
+        Assert.Equal(1, channel.LimitMode);
+    }
+
+    [Fact]
+    public void ClearingViaLegacyAliasRemovesAutomaticModeAndFloatFlag()
+    {
+        var channel = new Channel("Count", 10).WithWarningLimit(max: 12.5);
+        channel.LimitMaxWarning = null;
+        var xml = XElement.Parse(new List<Channel> { channel }.ToXml()).Element("result");
+        Assert.Null(xml.Element("limitMode"));
+        Assert.Null(xml.Element("float"));
+        Assert.Null(xml.Element("limitMaxWarning"));
+    }
+
+    [Theory]
+    [InlineData(PrtgLimitMode.Enabled, "1")]
+    [InlineData(PrtgLimitMode.Disabled, "0")]
+    public void ExplicitModeSurvivesClearingAllBounds(PrtgLimitMode mode, string expected)
+    {
+        var before = new Channel("Before", 10, limitMode: (int)mode).WithErrorLimit(min: 5);
+        var after = new Channel("After", 10).WithErrorLimit(min: 5).WithLimitMode(mode);
+        foreach (var channel in new[] { before, after })
+        {
+            channel.MinimumError = null;
+            Assert.Equal((int)mode, channel.LimitMode);
+            Assert.Equal(expected, (string)channel.ToXElement().Element("limitMode"));
+        }
+    }
+
+    [Fact]
+    public void ExplicitlyUnsettingModeOmitsItUntilTheNextFluentLimit()
+    {
+        var channel = new Channel("Count", 10).WithWarningLimit(max: 12);
+        channel.LimitMode = null;
+        Assert.Null(channel.ToXElement().Element("limitMode"));
+        channel.WithErrorLimit(max: 15);
+        Assert.Equal(1, channel.LimitMode);
+        channel.MaximumWarning = null;
+        channel.LimitMaxError = null;
+        Assert.Null(channel.LimitMode);
+    }
 }

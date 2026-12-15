@@ -29,6 +29,7 @@ The optional `decimalMode` argument keeps its integer API. Pass `0` for `Auto` o
 `1` for `All`. Omitting it uses the PRTG default. Other values are rejected.
 
 Set `limitMode` to 1 to enable configured limits when PRTG first creates the channel.
+Omit it or use 0 to leave limits disabled. Other values fail the scan.
 The original `List<Result>.ToXml()` API still works. See the test app for an example.
 The third positional argument to `Result` is the lookup name. For `Channel` it is the custom unit.
 
@@ -41,6 +42,8 @@ Console.WriteLine(failure.ToString());
 
 Messages are limited to 2,000 characters. The helper replaces number signs with spaces
 because PRTG stops displaying text at the first number sign.
+The helper replaces characters that XML cannot represent with spaces in all text
+fields. It checks for blank and duplicate channel names after this replacement.
 
 An error response omits all measurements. An empty scan also produces an error.
 See the [PRTG custom sensor format](https://www.paessler.com/manuals/prtg/custom_sensors).

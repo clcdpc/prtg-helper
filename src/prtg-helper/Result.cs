@@ -26,12 +26,17 @@ namespace Clc.Prtg
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var channel in Channels)
             {
-                if (string.IsNullOrWhiteSpace(channel?.Name))
+                if (channel == null)
                     return "Each PRTG channel needs a name.";
-                if (!names.Add(channel.Name.Trim()))
-                    return $"Duplicate PRTG channel name: {channel.Name}";
                 if (!channel.TryToXElement(out var measurement, out var error))
                     return error;
+
+                // Distinct inputs can become identical after XML cleanup.
+                string name = (string)measurement.Element("channel");
+                if (string.IsNullOrWhiteSpace(name))
+                    return "Each PRTG channel needs a name.";
+                if (!names.Add(name.Trim()))
+                    return $"Duplicate PRTG channel name: {name}";
                 root.Add(measurement);
             }
             return null;
@@ -149,6 +154,12 @@ namespace Clc.Prtg
             if (DecimalMode.HasValue && DecimalMode != 0 && DecimalMode != 1)
             {
                 error = $"Channel '{Name}' requires decimal mode 0 (Auto) or 1 (All).";
+                return false;
+            }
+
+            if (LimitMode.HasValue && LimitMode != 0 && LimitMode != 1)
+            {
+                error = $"Channel '{Name}' requires limit mode 0 (disabled) or 1 (enabled).";
                 return false;
             }
 

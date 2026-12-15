@@ -190,6 +190,67 @@ public class SensorResultTests
         Assert.Throws<System.InvalidOperationException>(() => channel.ToXElement());
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(2)]
+    public void UnsupportedLimitModesRejectTheEntireScanForBothApis(int mode)
+    {
+        var invalid = new Channel("Time", 2, limitMode: mode);
+        var legacy = new Result("Time", 2, limitMode: mode);
+        foreach (var output in new[]
+        {
+            new List<Channel> { new Channel("Count", 1), invalid }.ToXml(),
+            new List<Result> { new Result("Count", 1), legacy }.ToXml()
+        })
+        {
+            var xml = XElement.Parse(output);
+            Assert.Equal("1", (string)xml.Element("error"));
+            Assert.Empty(xml.Elements("result"));
+            Assert.Contains("Time", xml.Element("text").Value);
+            Assert.Contains("limit mode", xml.Element("text").Value);
+        }
+        Assert.Throws<System.InvalidOperationException>(() => invalid.ToXElement());
+        Assert.Throws<System.InvalidOperationException>(() => legacy.ToString());
+    }
+
+    [Fact]
+    public void XmlReplacesInvalidCharactersAndPreservesValidUnicode()
+    {
+        const string original = "A\vB\0C\uFFFFD\uD800E\uDC00F\t\n&\U0001F680";
+        const string expected = "A B C D E F\t\n&\U0001F680";
+        var channel = new Channel(original, 1, original, original, original);
+        var sensor = new SensorResult { Text = original, Channels = { channel } };
+        var xml = XElement.Parse(sensor.ToString());
+        Assert.Equal(expected, (string)xml.Element("text"));
+        var result = Assert.Single(xml.Elements("result"));
+        foreach (var name in new[] { "channel", "customUnit", "valueLookup", "unit" })
+            Assert.Equal(expected, (string)result.Element(name));
+        Assert.Equal(expected, (string)XElement.Parse(channel.ToString()).Element("channel"));
+        Assert.Equal(original, channel.Name);
+    }
+
+    [Fact]
+    public void ErrorsStayReadableWhenTheirTextContainsInvalidXml()
+    {
+        var failure = new SensorResult { Error = true, Text = "Main\vLibrary #1" };
+        var xml = XElement.Parse(failure.ToString());
+        Assert.Equal("1", (string)xml.Element("error"));
+        Assert.Equal("Main Library  1", (string)xml.Element("text"));
+        Assert.Empty(xml.Elements("result"));
+    }
+
+    [Theory]
+    [InlineData("Main\vLibrary")]
+    [InlineData("\0")]
+    public void NamesMustStayDistinctAndNonblankAfterXmlCleanup(string name)
+    {
+        var channels = new List<Channel> { new Channel("Main Library", 1), new Channel(name, 2) };
+        var xml = XElement.Parse(channels.ToXml());
+        Assert.Equal("1", (string)xml.Element("error"));
+        Assert.Empty(xml.Elements("result"));
+        Assert.False(string.IsNullOrWhiteSpace((string)xml.Element("text")));
+    }
+
     [Fact]
     public void FiniteValuesKeepPrecisionAndUseInvariantFormatting()
     {

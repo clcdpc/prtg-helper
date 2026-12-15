@@ -5,6 +5,7 @@ using System.Xml.Linq;
 
 namespace Clc.Prtg
 {
+    /// <summary>XML helpers for PRTG channels and legacy result lists.</summary>
     public static class Extensions
     {
         internal static string SanitizeXmlText(string text)
@@ -26,6 +27,7 @@ namespace Clc.Prtg
             return cleaned == null ? text : new string(cleaned);
         }
 
+        /// <summary>Adds a non-null child value, replacing invalid XML characters in strings with spaces.</summary>
         public static XElement AddElement(this XElement element, string name, object content)
         {
             if (content is string text) content = SanitizeXmlText(text);
@@ -34,9 +36,11 @@ namespace Clc.Prtg
             return element;
         }
 
+        /// <summary>Returns the complete sensor XML for a list of legacy results.</summary>
         public static string ToXml(this List<Result> results) =>
             new SensorResult { Channels = results.Cast<Channel>().ToList() }.ToXml();
 
+        /// <summary>Returns the complete sensor XML for a list of channels.</summary>
         public static string ToXml(this List<Channel> results) =>
             new SensorResult { Channels = results }.ToXml();
     }

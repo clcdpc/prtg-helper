@@ -22,10 +22,15 @@ new path automatically.
 ## Return measurements
 
 ```csharp
-var scan = new Clc.Prtg.SensorResult();
-scan.Channels.Add(new Clc.Prtg.Channel("First", 120, "ms", limitMaxError: 500, limitMode: 1));
-scan.Channels.Add(new Clc.Prtg.Channel("Second", 25, "ms"));
-Console.WriteLine(scan.ToString());
+using Clc.Prtg;
+
+var scan = new SensorResult();
+scan.AddChannel("Response time", 120, PrtgUnit.TimeResponse);
+scan.AddChannel("Availability", 99.95, PrtgUnit.Percent)
+    .WithWarningLimit(min: 99.9, message: "Below target")
+    .WithErrorLimit(min: 99.0, message: "Availability too low");
+
+Console.WriteLine(scan.ToXml());
 ```
 
 A sensor accepts up to 50 channels with distinct, nonblank names. A duplicate or oversized
@@ -35,6 +40,41 @@ over strings. Numeric strings use a period as the decimal separator.
 A missing, nonnumeric or non-finite measurement makes the entire scan return a
 sensor error identifying the channel. Serializing that channel on its own with
 `ToXElement()` or `ToString()` throws `InvalidOperationException`.
+
+## Channel options
+
+`AddChannel` returns the channel it added. Use the returned object to set
+options. Leave optional settings unset to omit their XML elements.
+
+```csharp
+var requests = scan.AddChannel("Requests", 4050, PrtgUnit.Count);
+requests.Mode = PrtgMode.Difference;
+requests.ShowChart = false;
+requests.ShowTable = true;
+requests.Warning = true;
+```
+
+`PrtgMode.Difference` tells PRTG to calculate the change in a counter.
+Use `PrtgMode.Absolute` for a direct reading. A channel with `Warning = true`
+sets the sensor to Warning for this scan and retains all measurements.
+Use `SensorResult.Failure` when the scan cannot supply usable measurements.
+
+PRTG applies visibility, decimal places, lookups, limit messages and thresholds
+when it creates a channel. Change existing channels in PRTG.
+`WithWarningLimit` and `WithErrorLimit` accept finite `double` bounds in the
+measurement's units. Supply `min`, `max`, or both. Repeated calls preserve
+unspecified bounds and messages. These helpers enable limits unless a mode
+is already set. Use `WithLimitMode(PrtgLimitMode.Disabled)` to store inactive
+thresholds. Use `WithDecimalMode(PrtgDecimalMode.All)` to show all decimal places.
+
+## Compatibility
+
+`SensorResult.ToString()` and `SensorResult.ToXml()` return the same XML.
+The original integer properties (such as `LimitMinWarning`) share storage with
+the fractional properties (such as `MinimumWarning`). Reading an integer
+property returns null when the bound is absent or cannot be represented
+exactly as an `Int32`. Setting either property to null clears that bound.
+Setting properties directly preserves the original limit activation behavior.
 
 The optional `decimalMode` argument keeps its integer API. Pass `0` for `Auto` or
 `1` for `All`. Omitting it uses the PRTG default. Other values are rejected.
@@ -47,8 +87,7 @@ The third positional argument to `Result` is the lookup name. For `Channel` it i
 ## Report a failed scan
 
 ```csharp
-var failure = new Clc.Prtg.SensorResult { Error = true, Text = "Search timed out" };
-Console.WriteLine(failure.ToString());
+Console.WriteLine(Clc.Prtg.SensorResult.Failure("Search timed out").ToXml());
 ```
 
 Messages are limited to 2,000 characters. The helper replaces number signs with spaces

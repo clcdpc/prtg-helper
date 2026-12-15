@@ -3,6 +3,7 @@
     <TargetFramework>netstandard2.0</TargetFramework>
     <RootNamespace>Clc.Prtg</RootNamespace>
     <AssemblyName>prtg-helper</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <ProjectGuid>{5A59BDA0-27D0-4981-81C6-85F158DEBF15}</ProjectGuid>
   </PropertyGroup>

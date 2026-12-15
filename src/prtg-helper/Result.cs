@@ -5,13 +5,18 @@ using System.Xml.Linq;
 
 namespace Clc.Prtg
 {
+    /// <summary>One PRTG scan containing measurements or a sensor error.</summary>
     public sealed class SensorResult
     {
+        /// <summary>Maximum number of channels supported in one scan.</summary>
         public const int MaxChannels = 50;
         private const int MaxTextLength = 2000;
 
+        /// <summary>When true, report a failed scan and omit all channel measurements.</summary>
         public bool Error { get; set; }
+        /// <summary>Optional sensor message. XML output is limited to 2,000 characters.</summary>
         public string Text { get; set; }
+        /// <summary>Measurements in output order. Names must be distinct after XML cleanup.</summary>
         public List<Channel> Channels { get; set; } = new List<Channel>();
 
         /// <summary>Creates a failed scan. PRTG ignores all measurements in an error response.</summary>
@@ -81,13 +86,16 @@ namespace Clc.Prtg
         public override string ToString() => ToXml();
     }
 
-    // Preserve the original single-channel Result API, including positional arguments.
+    /// <summary>Legacy channel with the original constructor argument order and channel name alias.</summary>
     public class Result : Channel
     {
+        /// <summary>Alias for the measurement name.</summary>
         public string Channel { get => Name; set => Name = value; }
 
+        /// <summary>Creates an empty legacy channel for property initialization.</summary>
         public Result() { }
 
+        /// <summary>Creates a legacy channel. The third argument specifies a lookup ID.</summary>
         public Result(string channel, object value, string valueLookupName = null, string unit = null,
             string customUnit = null, int? limitMinWarning = null, int? limitMinError = null,
             int? limitMaxWarning = null, int? limitMaxError = null, int? decimalMode = null, int? limitMode = null)
@@ -95,12 +103,18 @@ namespace Clc.Prtg
                 limitMaxWarning, limitMaxError, decimalMode, limitMode) { }
     }
 
+    /// <summary>A named numeric measurement and its optional PRTG channel settings.</summary>
     public class Channel
     {
+        /// <summary>Unique, nonblank channel name.</summary>
         public string Name { get; set; }
+        /// <summary>A finite numeric reading or an invariant numeric string.</summary>
         public object Value { get; set; }
+        /// <summary>Optional ID of the PRTG lookup file for this channel.</summary>
         public string ValueLookupName { get; set; }
+        /// <summary>PRTG unit name. Use <see cref="WithUnit"/> to select a built-in unit.</summary>
         public string Unit { get; set; }
+        /// <summary>Short display label for a channel with a custom unit.</summary>
         public string CustomUnit { get; set; }
 
         /// <summary>Lower warning threshold in the same units as the measurement.</summary>
@@ -127,6 +141,7 @@ namespace Clc.Prtg
 
         /// <summary>0 selects Auto, 1 selects All, and null uses the PRTG default.</summary>
         public int? DecimalMode { get; set; }
+        /// <summary>0 disables limits, 1 enables them, and null omits the setting.</summary>
         public int? LimitMode { get; set; }
 
         /// <summary>Set the sensor to Warning while retaining measurements. Null omits the flag.</summary>
@@ -138,8 +153,10 @@ namespace Clc.Prtg
         /// <summary>Interpret the reading as an absolute value or a counter. Null omits the mode.</summary>
         public PrtgMode? Mode { get; set; }
 
+        /// <summary>Creates an empty measurement for property initialization.</summary>
         public Channel() { }
 
+        /// <summary>Creates a measurement. The third argument specifies a custom unit label.</summary>
         public Channel(string channel, object value, string customUnit = null, string valueLookupName = null,
             string unit = null, int? limitMinWarning = null, int? limitMinError = null,
             int? limitMaxWarning = null, int? limitMaxError = null, int? decimalMode = null, int? limitMode = null)
@@ -236,6 +253,8 @@ namespace Clc.Prtg
                 && !double.IsNaN(parsed) && !double.IsInfinity(parsed);
         }
 
+        /// <summary>Builds one PRTG result element after validating the channel.</summary>
+        /// <exception cref="InvalidOperationException">The channel name, reading, mode or limits are invalid.</exception>
         public XElement ToXElement()
         {
             if (!TryToXElement(out var result, out var error))
@@ -304,6 +323,7 @@ namespace Clc.Prtg
             return true;
         }
 
+        /// <summary>Returns the XML for this individual channel.</summary>
         public override string ToString() => ToXElement().ToString();
     }
 }

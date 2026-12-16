@@ -66,7 +66,18 @@ try {
     dotnet restore $project --configfile $config --source $feed.FullName --packages $cache "-p:SmokeVersion=$PackageVersion"
     dotnet build $project -c Release --no-restore "-p:SmokeVersion=$PackageVersion"
     & (Join-Path $consumer 'bin/Release/net48/Consumer.exe') $PackageVersion $commit
-    dotnet (Join-Path $consumer 'bin/Release/net10.0/Consumer.dll') $PackageVersion $commit $pdb
+    # Hash the raw Git blobs served by Source Link. PowerShell 7.4 preserves native bytes with >.
+    $root = Split-Path $PSScriptRoot -Parent
+    $blob = Join-Path $work 'source.bin'
+    $manifest = Join-Path $work 'sources.json'
+    $hashes = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+    foreach ($file in (git -C $root -c core.quotePath=false ls-tree -r --name-only $commit -- src/prtg-helper)) {
+        if ($file -cnotlike '*.cs') { continue }
+        git -C $root cat-file blob "${commit}:$file" > $blob
+        $hashes.Add($file, (Get-FileHash -LiteralPath $blob -Algorithm SHA256).Hash)
+    }
+    ConvertTo-Json -InputObject $hashes | Set-Content -LiteralPath $manifest
+    dotnet (Join-Path $consumer 'bin/Release/net10.0/Consumer.dll') $PackageVersion $commit $pdb $manifest
 } finally {
     $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar)
     $resolved = (Resolve-Path -LiteralPath $work).Path

@@ -46,13 +46,13 @@ internal static class Program
         Require((int)error.Element("error") == 1 && !error.Elements("result").Any(), "Expected a sensor error.");
 
 #if NET10_0_OR_GREATER
-        CheckSymbols(assembly.Location, args[2], commit);
+        CheckSymbols(assembly.Location, args[2], commit, args[3]);
 #endif
         Console.WriteLine("Verified Clc.Prtg " + version + " on " + AppDomain.CurrentDomain.SetupInformation.TargetFrameworkName);
     }
 
 #if NET10_0_OR_GREATER
-    private static void CheckSymbols(string dll, string pdb, string commit)
+    private static void CheckSymbols(string dll, string pdb, string commit, string manifest)
     {
         using var image = new PEReader(File.OpenRead(dll));
         using var symbols = MetadataReaderProvider.FromPortablePdbStream(File.OpenRead(pdb));
@@ -67,13 +67,26 @@ internal static class Program
         using var json = JsonDocument.Parse(reader.GetBlobBytes(sourceLink.Value));
         var docs = json.RootElement.GetProperty("documents");
         string target = "https://raw.githubusercontent.com/clcdpc/prtg-helper/" + commit + "/*";
-        var file = reader.Documents.Select(h => reader.GetString(reader.GetDocument(h).Name))
-            .Single(n => n.EndsWith("Result.cs", StringComparison.Ordinal));
-        Require(docs.EnumerateObject().Any(map => map.Value.GetString() == target &&
-            map.Name.EndsWith('*') && file.StartsWith(map.Name[..^1], StringComparison.Ordinal) &&
-            file[(map.Name.Length - 1)..].Replace('\\', '/') == "src/prtg-helper/Result.cs"),
-            "Source Link does not map Result.cs to the packaged revision.");
-        Console.WriteLine("Verified portable PDB and Source Link at " + commit);
+        var prefix = docs.EnumerateObject().Single(map => map.Value.GetString() == target &&
+            map.Name.EndsWith('*')).Name[..^1];
+        var expected = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(manifest));
+        Require(expected.ContainsKey("src/prtg-helper/Result.cs"), "Missing library source manifest.");
+        int count = expected.Count;
+        var sha256 = new Guid("8829d00f-11b8-4213-878b-770e8597ac16");
+        foreach (var handle in reader.Documents)
+        {
+            var document = reader.GetDocument(handle);
+            string name = reader.GetString(document.Name);
+            Require(name.StartsWith(prefix, StringComparison.Ordinal), "Unmapped source file " + name);
+            string path = name[prefix.Length..].Replace('\\', '/');
+            if (path.StartsWith("src/prtg-helper/obj/", StringComparison.Ordinal)) continue;
+            Require(expected.Remove(path, out string hash), "Unexpected source file " + path);
+            Require(reader.GetGuid(document.HashAlgorithm) == sha256 &&
+                Convert.ToHexString(reader.GetBlobBytes(document.Hash)) == hash,
+                "PDB checksum differs from committed source for " + path);
+        }
+        Require(expected.Count == 0, "Missing PDB documents for " + string.Join(", ", expected.Keys));
+        Console.WriteLine($"Verified portable PDB and {count} Source Link checksums at {commit}");
     }
 #endif
 }

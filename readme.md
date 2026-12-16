@@ -44,7 +44,10 @@ The verifier checks package metadata, IntelliSense XML, the license and this
 README. It restores the exact version into a fresh cache from a local-only feed,
 then builds and runs two isolated consumers covering the fluent and legacy APIs.
 The .NET 10 consumer also checks the portable PDB in the `.snupkg` against the
-packaged DLL and verifies the Source Link mapping to the current commit.
+packaged DLL and compares each library source checksum to the raw Git blob
+at the Source Link commit. C# files use LF on all platforms. If an older
+checkout still has CRLF files, check `git ls-files --eol src/prtg-helper`
+and use a fresh checkout or convert those files to LF before repacking.
 
 The default local build version is `0.0.0-local`. Use `-p:Version=...` to
 version the package, symbols, file and informational metadata together.

@@ -4,7 +4,29 @@
     <RootNamespace>Clc.Prtg</RootNamespace>
     <AssemblyName>prtg-helper</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Version Condition="'$(Version)' == ''">0.0.0-local</Version>
+    <PackageId>Clc.Prtg</PackageId>
+    <Authors>Central Library Consortium</Authors>
+    <Company>Central Library Consortium</Company>
+    <Product>Clc.Prtg</Product>
+    <Description>Build and validate PRTG custom sensor XML with measurements, thresholds, warnings and error responses.</Description>
+    <PackageTags>clc;prtg;monitoring;sensors;xml</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>readme.md</PackageReadmeFile>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/clcdpc/prtg-helper</RepositoryUrl>
+    <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <DebugType>portable</DebugType>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <ProjectGuid>{5A59BDA0-27D0-4981-81C6-85F158DEBF15}</ProjectGuid>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../readme.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
 </Project>

@@ -24,9 +24,8 @@ it is on GitHub and the debugger has permission to read it.
    Restrict changes to `master` and creation, updates and deletion of `v*` tags
    to the approved release process.
 2. Create the GitHub environment `nuget-production`. Restrict it to release
-   tags, configure reviewers and set the environment variable `NUGET_USER`
-   to the authorized NuGet profile name. Use the profile name rather than an email address.
-3. Configure [NuGet Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)
+   tags and configure reviewers.
+3. Sign in to NuGet as `mfields` and configure [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)
    for the intended owner, repository `clcdpc/prtg-helper`, workflow
    `build-test-publish.yaml` and environment `nuget-production`. Scope it to
    `Clc.Prtg` and allow new package creation for the first release.

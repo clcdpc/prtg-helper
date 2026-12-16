@@ -1,15 +1,55 @@
-# PRTG helper
+# Clc.Prtg
 
-The library targets .NET Standard 2.0. The same `prtg-helper.dll` is used by the
-.NET Framework 4.8 sample and by the test suite on both `net48` and `net10.0`.
+Build PRTG custom sensor XML from .NET applications. The `Clc.Prtg` package
+targets .NET Standard 2.0 and has no runtime package dependencies. It retains
+the existing `Clc.Prtg` namespace and `prtg-helper.dll` assembly name.
 
-Build and run the full suite on Windows with Visual Studio MSBuild, the .NET 10 SDK
-and the .NET Framework 4.8 targeting pack. The test command runs both targets.
+## Install from a local package
+
+After building the example beta package below, run this in a consumer project.
+Replace the path with the full path to the local package folder.
+
+```powershell
+dotnet add package Clc.Prtg --version 0.1.0-beta.1 --source "C:\path\to\prtg-helper\artifacts\packages"
+```
+
+Use one reference to the library per project. Remove the old DLL or project
+reference when switching to a package reference.
+
+## Build and test
+
+Use Windows with Visual Studio MSBuild, the .NET 10 SDK specified in
+`global.json`, and the .NET Framework 4.8 targeting pack. The test command
+runs both `net48` and `net10.0`.
 
 ```powershell
 msbuild src\prtg-helper.sln /restore /t:Rebuild /p:Configuration=Release
 dotnet test src\Prtg.Tests --no-build -c Release
 ```
+
+## Build and verify packages locally
+
+From the repository root in PowerShell 7.4 or later, use a Git checkout with
+the GitHub origin so the SDK can generate Source Link metadata. The example
+version is for local testing. These commands do not publish anything.
+
+```powershell
+$version = '0.1.0-beta.1'
+dotnet restore src/prtg-helper.sln --locked-mode "-p:Version=$version"
+dotnet pack src/prtg-helper/prtg-helper.csproj -c Release --no-restore "-p:Version=$version" -p:ContinuousIntegrationBuild=true -o artifacts/packages
+./scripts/Test-Package.ps1 -PackageVersion $version
+```
+
+The verifier checks package metadata, IntelliSense XML, the license and this
+README. It restores the exact version into a fresh cache from a local-only feed,
+then builds and runs two isolated consumers covering the fluent and legacy APIs.
+The .NET 10 consumer also checks the portable PDB in the `.snupkg` against the
+packaged DLL and verifies the Source Link mapping to the current commit.
+
+The default local build version is `0.0.0-local`. Use `-p:Version=...` to
+version the assembly, package and symbols together. See the
+[release guide](https://github.com/clcdpc/prtg-helper/blob/master/docs/releasing.md)
+for the GitHub Actions workflow.
 
 ## Release output
 

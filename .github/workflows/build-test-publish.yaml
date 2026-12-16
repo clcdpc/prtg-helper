@@ -1,0 +1,146 @@
+name: build-test-publish
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: ['**']
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  RELEASE_TAG_CREATED: ${{ github.event.created }}
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sdk: ${{ steps.sdk.outputs.version }}
+      package-hash: ${{ steps.verify.outputs.package-hash }}
+      symbols-hash: ${{ steps.verify.outputs.symbols-hash }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: ${{ startsWith(github.ref, 'refs/tags/') && '0' || '1' }}
+
+      - name: Check version and release rules
+        shell: bash
+        run: |
+          bash scripts/test_package_version.sh
+          bash scripts/test_release_tag.sh
+
+      - name: Check release tag against master
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: bash scripts/check_release_tag.sh "$GITHUB_REF" "$GITHUB_SHA"
+
+      - name: Resolve package version
+        id: version
+        shell: bash
+        run: |
+          version="$(bash scripts/resolve_package_version.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Read pinned SDK
+        id: sdk
+        run: |
+          $sdk = (Get-Content -Raw global.json | ConvertFrom-Json).sdk.version
+          "version=$sdk" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ steps.sdk.outputs.version }}
+
+      - name: Build, test and pack the same Release binaries
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet restore src/prtg-helper.sln --locked-mode "-p:Version=$env:VERSION"
+          dotnet build src/prtg-helper.sln --no-restore -c Release "-p:Version=$env:VERSION"
+          dotnet test src/Prtg.Tests --no-build -c Release -f net48
+          dotnet test src/Prtg.Tests --no-build -c Release -f net10.0
+          dotnet pack src/prtg-helper/prtg-helper.csproj --no-build -c Release "-p:Version=$env:VERSION" -o artifacts/packages
+
+      - name: Verify archives and run isolated consumers
+        id: verify
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./scripts/Test-Package.ps1 -PackageVersion $env:VERSION
+          $base = "artifacts/packages/Clc.Prtg.$env:VERSION"
+          "package-hash=$((Get-FileHash -LiteralPath "$base.nupkg" -Algorithm SHA256).Hash)" >> $env:GITHUB_OUTPUT
+          "symbols-hash=$((Get-FileHash -LiteralPath "$base.snupkg" -Algorithm SHA256).Hash)" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: clc-prtg-${{ steps.version.outputs.version }}
+          if-no-files-found: error
+          path: |
+            artifacts/packages/Clc.Prtg.${{ steps.version.outputs.version }}.nupkg
+            artifacts/packages/Clc.Prtg.${{ steps.version.outputs.version }}.snupkg
+
+  publish:
+    needs: build-test
+    if: github.repository == 'clcdpc/prtg-helper' && github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: nuget-production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.build-test.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ needs.build-test.outputs.sdk }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: clc-prtg-${{ needs.build-test.outputs.version }}
+          path: artifacts/packages
+
+      - name: Check both artifacts and recheck the tag before login
+        env:
+          PACKAGE_HASH: ${{ needs.build-test.outputs.package-hash }}
+          SYMBOLS_HASH: ${{ needs.build-test.outputs.symbols-hash }}
+        shell: bash
+        run: |
+          test "$GITHUB_REF_NAME" = "v$VERSION"
+          base="artifacts/packages/Clc.Prtg.$VERSION"
+          printf '%s  %s\n' "$PACKAGE_HASH" "$base.nupkg" "$SYMBOLS_HASH" "$base.snupkg" | sha256sum --check --strict
+          bash scripts/check_release_tag.sh "$GITHUB_REF" "$GITHUB_SHA"
+
+      - name: NuGet Trusted Publishing
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Publish the verified package and symbols
+        working-directory: artifacts/packages
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "Clc.Prtg.$VERSION.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json

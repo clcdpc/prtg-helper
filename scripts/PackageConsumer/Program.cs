@@ -27,9 +27,9 @@ internal static class Program
         Require(assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion
             == version + "+" + commit, "Unexpected assembly version or source revision.");
         var numeric = version.Split('-')[0] + ".0";
-        Require(assembly.GetName().Version.ToString() == numeric &&
-            assembly.GetCustomAttribute<AssemblyFileVersionAttribute>().Version == numeric,
-            "Assembly or file version mismatch.");
+        Require(assembly.GetName().Version == new Version(1, 0, 0, 0), "Legacy assembly identity changed.");
+        Require(assembly.GetCustomAttribute<AssemblyFileVersionAttribute>().Version == numeric,
+            "File version does not match the package version.");
 
         var scan = new SensorResult();
         scan.AddChannel("A & B", 100, PrtgUnit.Percent).WithWarningLimit(min: 99.9).WithErrorLimit(min: 99);

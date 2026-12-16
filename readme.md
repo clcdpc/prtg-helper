@@ -47,7 +47,9 @@ The .NET 10 consumer also checks the portable PDB in the `.snupkg` against the
 packaged DLL and verifies the Source Link mapping to the current commit.
 
 The default local build version is `0.0.0-local`. Use `-p:Version=...` to
-version the assembly, package and symbols together. See the
+version the package, symbols, file and informational metadata together.
+The assembly identity stays at `prtg-helper, Version=1.0.0.0` so callers
+compiled against earlier DLLs can load the packaged library. See the
 [release guide](https://github.com/clcdpc/prtg-helper/blob/master/docs/releasing.md)
 for the GitHub Actions workflow.
 

@@ -5,6 +5,7 @@
     <AssemblyName>prtg-helper</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Version Condition="'$(Version)' == ''">0.0.0-local</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <PackageId>Clc.Prtg</PackageId>
     <Authors>Central Library Consortium</Authors>
     <Company>Central Library Consortium</Company>
@@ -25,6 +26,12 @@
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <ProjectGuid>{5A59BDA0-27D0-4981-81C6-85F158DEBF15}</ProjectGuid>
   </PropertyGroup>
+  <!-- Preserve existing assembly references while deriving the file version from SemVer. -->
+  <Target Name="SetPackageFileVersion" BeforeTargets="GetAssemblyVersion" Condition="'$(FileVersion)' == ''">
+    <GetAssemblyVersion NuGetVersion="$(Version)">
+      <Output TaskParameter="AssemblyVersion" PropertyName="FileVersion" />
+    </GetAssemblyVersion>
+  </Target>
   <ItemGroup>
     <None Include="../../readme.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
